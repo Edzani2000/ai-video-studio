@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TRUCKIES Zero-API Video Studio</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body {
+      margin: 0;
+      background: #0b0d12;
+      color: #f3f4f6;
+      padding: 18px 14px 40px;
+    }
+    .card {
+      max-width: 540px;
+      margin: 0 auto;
+      background: #151922;
+      border: 1px solid #262c3a;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    }
+    h1 { margin: 0 0 4px; font-size: 1.35rem; color: #f59e0b; }
+    p.sub { margin: 0 0 18px; color: #9ca3af; font-size: 0.88rem; }
+    label { display: block; margin-bottom: 6px; font-size: 0.85rem; font-weight: 600; color: #e5e7eb; }
+    input, textarea, select {
+      width: 100%;
+      background: #0b0d12;
+      border: 1px solid #2e3545;
+      color: #fff;
+      border-radius: 10px;
+      padding: 11px;
+      margin-bottom: 14px;
+      font-size: 0.95rem;
+    }
+    textarea { min-height: 70px; resize: vertical; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    button {
+      width: 100%;
+      background: #f59e0b;
+      color: #111;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #status { margin-top: 12px; color: #fbbf24; font-size: 0.9rem; text-align: center; font-weight: 500; }
+    .preview-wrap { margin-top: 16px; text-align: center; }
+    canvas {
+      width: 100%;
+      max-width: 320px;
+      border-radius: 12px;
+      border: 1px solid #2e3545;
+      background: #000;
+      display: none;
+      margin: 0 auto;
+    }
+    video#resultVideo {
+      width: 100%;
+      max-width: 320px;
+      border-radius: 12px;
+      border: 1px solid #f59e0b;
+      display: none;
+      margin: 12px auto 0;
+    }
+    .dl-btn {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 18px;
+      background: #10b981;
+      color: #06281e;
+      font-weight: 700;
+      text-decoration: none;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>AI Promo Video Studio</h1>
+    <p class="sub">100% Free • No API Keys • Photos, Video & Voice Upload</p>
+
+    <label for="videoClip">1. Upload a Video Clip (Optional)</label>
+    <input type="file" id="videoClip" accept="video/*" />
+
+    <label for="photos">2. Or Select Photos (1 to 5 images, if no video)</label>
+    <input type="file" id="photos" accept="image/*" multiple />
+
+    <label for="voiceAudio">3. Upload Your Voiceover / Audio File (Optional)</label>
+    <input type="file" id="voiceAudio" accept="audio/*" />
+
+    <label for="headline">4. Headline / Overlay Text</label>
+    <input type="text" id="headline" value="TRUCKIES VORTEX" />
+
+    <label for="script">5. Captions / Subtitle Text (Optional)</label>
+    <textarea id="script" placeholder="Text shown as captions on screen...">Step into luxury. Engineered for all-day comfort and street-ready style.</textarea>
+
+    <div class="row">
+      <div>
+        <label for="motion">Photo Motion</label>
+        <select id="motion">
+          <option value="zoomIn">Slow Cinematic Zoom In</option>
+          <option value="zoomOut">Dramatic Zoom Out</option>
+          <option value="panRight">Smooth Pan</option>
+        </select>
+      </div>
+      <div>
+        <label for="duration">Seconds (Photos / Fallback)</label>
+        <select id="duration">
+          <option value="4" selected>4 Seconds</option>
+          <option value="6">6 Seconds</option>
+          <option value="10">10 Seconds</option>
+        </select>
+      </div>
+    </div>
+
+    <button id="renderBtn" type="button">Generate Video</button>
+    <div id="status"></div>
+
+    <div class="preview-wrap">
+      <canvas id="stage" width="720" height="1280"></canvas>
+      <video id="resultVideo" controls playsinline></video>
+      <a id="downloadLink" class="dl-btn" download="truckies-promo.mp4">Save Video to iPhone</a>
+    </div>
+  </div>
+
+  <script>
+    const renderBtn = document.getElementById("renderBtn");
+    const statusEl = document.getElementById("status");
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const resultVideo = document.getElementById("resultVideo");
+    const downloadLink = document.getElementById("downloadLink");
+
+    function loadImage(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
+    function loadVideoElement(file) {
+      return new Promise((resolve, reject) => {
+        const vid = document.createElement("video");
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.preload = "auto";
+        vid.onloadedmetadata = () => resolve(vid);
+        vid.onerror = reject;
+        vid.src = URL.createObjectURL(file);
+      });
+    }
+
+    function loadAudioElement(file) {
+      return new Promise((resolve, reject) => {
+        const aud = new Audio();
+        aud.playsInline = true;
+        aud.preload = "auto";
+        aud.onloadedmetadata = () => resolve(aud);
+        aud.onerror = reject;
+        aud.src = URL.createObjectURL(file);
+      });
+    }
+
+    function createFallbackSlide(text) {
+      const off = document.createElement("canvas");
+      off.width = 720; off.height = 1280;
+      const octx = off.getContext("2d");
+      const grad = octx.createLinearGradient(0, 0, 720, 1280);
+      grad.addColorStop(0, "#111827");
+      grad.addColorStop(1, "#000000");
+      octx.fillStyle = grad;
+      octx.fillRect(0, 0, 720, 1280);
+
+      octx.strokeStyle = "#f59e0b";
+      octx.lineWidth = 4;
+      octx.strokeRect(40, 40, 640, 1200);
+
+      octx.fillStyle = "#f59e0b";
+      octx.font = "bold 54px -apple-system, sans-serif";
+      octx.textAlign = "center";
+      octx.fillText(text || "AI STUDIO", 360, 620);
+      return off;
+    }
+
+    function wrapText(context, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(" ");
+      let line = "";
+      let currentY = y;
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + " ";
+        if (context.measureText(testLine).width > maxWidth && n > 0) {
+          context.fillText(line.trim(), x, currentY);
+          line = words[n] + " ";
+          currentY += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      context.fillText(line.trim(), x, currentY);
+    }
+
+    function drawCover(source, w, h, zoom = 1, offsetX = 0) {
+      const scaleBase = Math.max(canvas.width / w, canvas.height / h);
+      const drawW = w * scaleBase * zoom;
+      const drawH = h * scaleBase * zoom;
+      const drawX = (canvas.width - drawW) / 2 + offsetX;
+      const drawY = (canvas.height - drawH) / 2;
+      ctx.drawImage(source, drawX, drawY, drawW, drawH);
+    }
+
+    renderBtn.addEventListener("click", async () => {
+      const videoFile = document.getElementById("videoClip").files[0] || null;
+      const photoFiles = Array.from(document.getElementById("photos").files);
+      const audioFile = document.getElementById("voiceAudio").files[0] || null;
+      const headline = document.getElementById("headline").value.trim();
+      const scriptText = document.getElementById("script").value.trim();
+      const motion = document.getElementById("motion").value;
+      const secPerSlide = parseInt(document.getElementById("duration").value, 10);
+
+      renderBtn.disabled = true;
+      resultVideo.style.display = "none";
+      downloadLink.style.display = "none";
+      canvas.style.display = "block";
+      statusEl.textContent = "Loading media...";
+
+      let sourceVideo = null;
+      let slides = [];
+      let totalDurationMs = secPerSlide * 1000;
+
+      try {
+        if (videoFile) {
+          sourceVideo = await loadVideoElement(videoFile);
+          totalDurationMs = Math.max(1000, (sourceVideo.duration || secPerSlide) * 1000);
+        } else if (photoFiles.length > 0) {
+          slides = await Promise.all(photoFiles.map(loadImage));
+          totalDurationMs = slides.length * secPerSlide * 1000;
+        } else {
+          slides = [createFallbackSlide(headline)];
+        }
+
+        // Set up voice/audio mixing if an audio file is uploaded
+        let audioEl = null;
+        let audioCtx = null;
+        const combinedStream = new MediaStream();
+        const canvasStream = canvas.captureStream(30);
+        canvasStream.getVideoTracks().forEach(t => combinedStream.addTrack(t));
+
+        if (audioFile) {
+          audioEl = await loadAudioElement(audioFile);
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+          const sourceNode = audioCtx.createMediaElementSource(audioEl);
+          const destNode = audioCtx.createMediaStreamDestination();
+          sourceNode.connect(destNode);
+          sourceNode.connect(audioCtx.destination);
+          destNode.stream.getAudioTracks().forEach(t => combinedStream.addTrack(t));
+
+          if (!videoFile && photoFiles.length === 0 && audioEl.duration) {
+            totalDurationMs = Math.max(totalDurationMs, audioEl.duration * 1000);
+          }
+        }
+
+        const mimeTypes = [
+          "video/mp4;codecs=avc1",
+          "video/mp4",
+          "video/webm;codecs=vp9",
+          "video/webm"
+        ];
+        const supportedMime = mimeTypes.find(type => MediaRecorder.isTypeSupported(type)) || "";
+        const recorder = supportedMime
+          ? new MediaRecorder(combinedStream, { mimeType: supportedMime })
+          : new MediaRecorder(combinedStream);
+
+        const chunks = [];
+        recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+
+        recorder.onstop = () => {
+          if (sourceVideo) sourceVideo.pause();
+          if (audioEl) audioEl.pause();
+          if (audioCtx) audioCtx.close().catch(() => {});
+
+          const blob = new Blob(chunks, { type: supportedMime || "video/mp4" });
+          const videoUrl = URL.createObjectURL(blob);
+          canvas.style.display = "none";
+          resultVideo.src = videoUrl;
+          resultVideo.style.display = "block";
+          downloadLink.href = videoUrl;
+          downloadLink.style.display = "inline-block";
+          statusEl.textContent = "Done! Tap Save Video to download.";
+          renderBtn.disabled = false;
+        };
+
+        if (sourceVideo) await sourceVideo.play().catch(() => {});
+        if (audioEl) {
+          if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+          await audioEl.play().catch(() => {});
+        }
+
+        recorder.start();
+        const startTime = performance.now();
+
+        function renderFrame(now) {
+          const elapsed = now - startTime;
+          if (elapsed >= totalDurationMs) {
+            recorder.stop();
+            return;
+          }
+
+          const remaining = Math.ceil((totalDurationMs - elapsed) / 1000);
+          statusEl.textContent = `Rendering video... (${remaining}s left)`;
+
+          ctx.fillStyle = "#000";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          if (sourceVideo && sourceVideo.videoWidth && sourceVideo.videoHeight) {
+            drawCover(sourceVideo, sourceVideo.videoWidth, sourceVideo.videoHeight, 1, 0);
+          } else {
+            const slideDurationMs = totalDurationMs / slides.length;
+            const slideIndex = Math.min(Math.floor(elapsed / slideDurationMs), slides.length - 1);
+            const slideProgress = (elapsed % slideDurationMs) / slideDurationMs;
+            const img = slides[slideIndex];
+
+            let zoom = 1.0;
+            let offsetX = 0;
+            if (motion === "zoomIn") zoom = 1.0 + slideProgress * 0.14;
+            else if (motion === "zoomOut") zoom = 1.14 - slideProgress * 0.14;
+            else if (motion === "panRight") {
+              zoom = 1.12;
+              offsetX = (slideProgress - 0.5) * 60;
+            }
+            drawCover(img, img.width, img.height, zoom, offsetX);
+          }
+
+          const topGrad = ctx.createLinearGradient(0, 0, 0, 260);
+          topGrad.addColorStop(0, "rgba(0,0,0,0.75)");
+          topGrad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = topGrad;
+          ctx.fillRect(0, 0, canvas.width, 260);
+
+          const botGrad = ctx.createLinearGradient(0, 880, 0, 1280);
+          botGrad.addColorStop(0, "rgba(0,0,0,0)");
+          botGrad.addColorStop(1, "rgba(0,0,0,0.85)");
+          ctx.fillStyle = botGrad;
+          ctx.fillRect(0, 880, canvas.width, 400);
+
+          if (headline) {
+            ctx.fillStyle = "#f59e0b";
+            ctx.font = "bold 36px -apple-system, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(headline.toUpperCase(), canvas.width / 2, 110);
+          }
+
+          if (scriptText) {
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "600 34px -apple-system, sans-serif";
+            ctx.textAlign = "center";
+            wrapText(ctx, scriptText, canvas.width / 2, 1040, 620, 44);
+          }
+
+          requestAnimationFrame(renderFrame);
+        }
+
+        requestAnimationFrame(renderFrame);
+      } catch (err) {
+        statusEl.textContent = "Error: " + err.message;
+        renderBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
