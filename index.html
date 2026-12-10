@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>TRUCKIES Epic Video Studio</title>
+<style>
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+:root{color-scheme:dark}
+body{margin:0;background:#080a0f;color:#f3f4f6;padding:calc(16px + env(safe-area-inset-top,0px)) 12px calc(48px + env(safe-area-inset-bottom,0px))}
+.card{max-width:560px;margin:0 auto;background:#121620;border:1px solid #262e40;border-radius:16px;padding:20px;box-shadow:0 14px 36px rgba(0,0,0,.55)}
+h1{margin:0 0 4px;font-size:1.35rem;color:#f59e0b}
+p.sub{margin:0 0 18px;color:#9ca3af;font-size:.86rem}
+label{display:block;margin-bottom:6px;font-size:.84rem;font-weight:600;color:#e5e7eb}
+input,textarea,select{width:100%;background:#080a0f;border:1px solid #2d364b;color:#fff;border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:16px}
+textarea{min-height:70px;resize:vertical}
+.row{display:flex;gap:10px}.row>div{flex:1;min-width:0}
+.btn-row{display:flex;gap:10px;margin-bottom:12px}
+button,.dl-btn{width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0b0d12;font-weight:800;border:none;border-radius:10px;padding:13px;font-size:.98rem;cursor:pointer;text-align:center;text-decoration:none;display:block}
+button.secondary{background:#1e2536;color:#f3f4f6;border:1px solid #334155;font-weight:600}
+button.danger{background:#dc2626;color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+.hint{font-size:.78rem;color:#9ca3af;margin:-10px 0 14px}
+#status{margin-top:10px;color:#fbbf24;font-size:.88rem;text-align:center;font-weight:600;min-height:20px}
+#bar{height:6px;background:#1e2536;border-radius:3px;overflow:hidden;display:none;margin-top:8px}
+#bar i{display:block;height:100%;width:0;background:#f59e0b}
+.preview-wrap{margin-top:16px;text-align:center}
+canvas,video{width:100%;max-width:320px;border-radius:12px;display:none;margin:0 auto;background:#000}
+canvas{border:1px solid #2d364b}
+video{border:1px solid #f59e0b}
+.dl-btn,#shareBtn{display:none;margin:12px auto 0;max-width:320px}
+.dl-btn{background:#10b981;color:#05251b}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>TRUCKIES Epic Video Studio</h1>
+  <p class="sub">Voiceover + video and photo clips + epic FX • up to 5 minutes</p>
+
+  <label for="mediaFiles">1. Upload videos &amp; photos (multiple allowed)</label>
+  <input type="file" id="mediaFiles" accept="video/*,image/*" multiple />
+  <div class="hint" id="mediaInfo">Clips play in the order you pick them. If empty, studio scenes are generated.</div>
+
+  <label for="mp3File">2. Upload voiceover / music (MP3, M4A, WAV)</label>
+  <input type="file" id="mp3File" accept="audio/*" />
+  <div class="btn-row">
+    <button type="button" id="micBtn" class="secondary">Record Mic Voice</button>
+    <button type="button" id="clearAudioBtn" class="secondary">Clear Audio</button>
+  </div>
+  <div class="hint" id="audioInfo">No voiceover loaded yet.</div>
+
+  <div style="border:1px solid #334155;border-radius:12px;padding:14px;margin-bottom:16px;background:#0e121b">
+    <label style="color:#f59e0b;font-size:.95rem">Your AI Voice (type it, hear it in your voice)</label>
+    <div class="hint" style="margin-top:0">Record 1–3 minutes of clear speech above (or upload it), then tap "Use current audio as voice sample". Only clone your own voice. Needs an ElevenLabs account with voice cloning.</div>
+    <label for="vcKey">ElevenLabs API key</label>
+    <input type="password" id="vcKey" placeholder="Paste your API key (saved on this device only)" autocomplete="off" />
+    <div class="btn-row">
+      <button type="button" id="vcUseAudio" class="secondary">Use current audio as voice sample</button>
+      <button type="button" id="vcCreate">Create My Voice</button>
+    </div>
+    <label for="vcScript">What should your voice say?</label>
+    <textarea id="vcScript" style="min-height:110px" placeholder="Type your voiceover script here (up to about 5,000 characters)..."></textarea>
+    <div class="btn-row">
+      <button type="button" id="vcSpeak">Speak This In My Voice</button>
+      <button type="button" id="vcDelete" class="secondary">Delete My Voice</button>
+    </div>
+    <audio id="vcPreview" controls style="width:100%;display:none"></audio>
+    <div class="hint" id="vcStatus" style="margin:8px 0 0">No cloned voice yet.</div>
+  </div>
+
+  <label for="headline">3. Epic title / brand banner</label>
+  <input type="text" id="headline" value="TRUCKIES VORTEX" />
+
+  <label for="captions">4. On-screen captions / tagline (optional)</label>
+  <textarea id="captions">Engineered for heavy miles, street style, and all-day comfort.</textarea>
+
+  <div class="row">
+    <div>
+      <label for="totalDuration">Video length</label>
+      <select id="totalDuration">
+        <option value="auto">Match voiceover</option>
+        <option value="15">15 sec</option>
+        <option value="30" selected>30 sec</option>
+        <option value="60">1 min</option>
+        <option value="120">2 min</option>
+        <option value="180">3 min</option>
+        <option value="300">5 min (max)</option>
+      </select>
+    </div>
+    <div>
+      <label for="fxStyle">Graphics style</label>
+      <select id="fxStyle">
+        <option value="goldSweep" selected>Gold Sweep + Sparks</option>
+        <option value="cinemaBars">Cinema Bars + Glow</option>
+        <option value="pulseGrid">Neon Horizon Pulse</option>
+      </select>
+    </div>
+  </div>
+  <div class="row">
+    <div>
+      <label for="quality">Resolution</label>
+      <select id="quality">
+        <option value="720x1280" selected>720×1280 HD</option>
+        <option value="540x960">540×960 (long videos)</option>
+        <option value="1080x1920">1080×1920 Full HD</option>
+      </select>
+    </div>
+    <div>
+      <label for="motion">Camera motion</label>
+      <select id="motion">
+        <option value="zoomIn" selected>Slow push-in</option>
+        <option value="zoomOut">Pull-back reveal</option>
+        <option value="panSweep">Side-to-side pan</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="row">
+    <div><label for="aspect">Aspect ratio</label><select id="aspect"><option value="9:16" selected>9:16 Reels/TikTok</option><option value="1:1">1:1 Square</option><option value="4:5">4:5 Feed</option><option value="16:9">16:9 YouTube</option></select></div>
+    <div><label for="filter">Color grade</label><select id="filter"><option value="none" selected>None</option><option value="contrast(1.15) saturate(1.3)">Vivid</option><option value="sepia(.5) contrast(1.1) saturate(1.2) hue-rotate(-10deg)">Warm cinematic</option><option value="contrast(1.2) saturate(.8) hue-rotate(10deg) brightness(.95)">Cool teal</option><option value="grayscale(1) contrast(1.2)">Black &amp; white</option></select></div>
+  </div>
+  <div class="row">
+    <div><label for="trans">Transition</label><select id="trans"><option value="fade" selected>Crossfade</option><option value="slide">Slide</option><option value="flash">Flash cut</option></select></div>
+    <div><label for="capStyle">Captions</label><select id="capStyle"><option value="static" selected>Tagline (static)</option><option value="karaoke">Karaoke from voice script</option><option value="off">Off</option></select></div>
+  </div>
+  <label for="musicFile">Background music (optional)</label>
+  <input type="file" id="musicFile" accept="audio/*" />
+  <div class="row">
+    <div><label for="voiceVol">Voice volume</label><input type="range" id="voiceVol" min="0" max="1.5" step=".05" value="1" /></div>
+    <div><label for="musicVol">Music volume</label><input type="range" id="musicVol" min="0" max="1" step=".05" value=".6" /></div>
+  </div>
+  <div class="hint">Music automatically ducks under a voiceover. Karaoke captions use the script from "Your AI Voice".</div>
+  <label for="logoFile">Logo / watermark (optional PNG)</label>
+  <input type="file" id="logoFile" accept="image/*" />
+
+  <div class="btn-row">
+    <button type="button" id="generateBtn">Generate Epic Video</button>
+    <button type="button" id="stopBtn" class="danger" style="display:none">Stop &amp; Save</button>
+  </div>
+  <div id="status"></div>
+  <div id="bar"><i></i></div>
+
+  <div class="preview-wrap">
+    <canvas id="stage" width="720" height="1280"></canvas>
+    <video id="resultVideo" controls playsinline></video>
+    <a id="downloadLink" class="dl-btn" download="truckies-epic-video.mp4">Download / Save Video</a>
+    <button type="button" id="shareBtn" class="secondary">Share / Save to Photos</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const mediaInput = $("mediaFiles"), mp3Input = $("mp3File"), micBtn = $("micBtn"),
+  audioInfo = $("audioInfo"), generateBtn = $("generateBtn"), stopBtn = $("stopBtn"),
+  statusEl = $("status"), canvas = $("stage"), ctx = canvas.getContext("2d"),
+  resultVideo = $("resultVideo"), downloadLink = $("downloadLink"), shareBtn = $("shareBtn"),
+  bar = $("bar"), barFill = bar.firstElementChild;
+
+let audioUrl = null, audioBlob = null, micRecorder = null, micChunks = [], cancelFlag = false,
+  lastOutUrl = null, lastBlob = null, wakeLock = null;
+const FADE = 0.6; // crossfade seconds between scenes
+
+const particles = Array.from({ length: 36 }, () => ({
+  x: Math.random(), y: Math.random(), r: 1.5 + Math.random() * 3.5,
+  sy: 0.04 + Math.random() * 0.12, dx: (Math.random() - 0.5) * 0.06, a: 0.25 + Math.random() * 0.65
+}));
+
+function setAudio(blobOrFile, label) {
+  if (audioUrl) URL.revokeObjectURL(audioUrl);
+  audioBlob = blobOrFile;
+  audioUrl = blobOrFile ? URL.createObjectURL(blobOrFile) : null;
+  audioInfo.textContent = label;
+}
+
+mp3Input.addEventListener("change", () => {
+  const f = mp3Input.files[0];
+  if (f) setAudio(f, "Loaded audio: " + f.name);
+});
+$("clearAudioBtn").addEventListener("click", () => {
+  mp3Input.value = "";
+  setAudio(null, "No voiceover loaded yet.");
+});
+mediaInput.addEventListener("change", () => {
+  const n = mediaInput.files.length;
+  $("mediaInfo").textContent = n ? n + " file" + (n > 1 ? "s" : "") + " selected" : "No files selected: studio scenes will be generated.";
+});
+
+micBtn.addEventListener("click", async () => {
+  if (micRecorder && micRecorder.state === "recording") { micRecorder.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    micChunks = [];
+    micRecorder = new MediaRecorder(stream);
+    micRecorder.ondataavailable = e => e.data.size && micChunks.push(e.data);
+    micRecorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      micBtn.textContent = "Record Mic Voice";
+      mp3Input.value = "";
+      setAudio(new Blob(micChunks, { type: micRecorder.mimeType || "audio/mp4" }), "Recorded voiceover ready.");
+    };
+    micRecorder.start();
+    micBtn.textContent = "Stop Recording";
+    audioInfo.textContent = "Recording... tap Stop Recording when done.";
+  } catch (e) {
+    audioInfo.textContent = "Microphone unavailable or permission denied.";
+  }
+});
+
+function loadMedia(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const fail = () => reject(new Error("Could not load " + file.name));
+    if (file.type.startsWith("video/")) {
+      const v = document.createElement("video");
+      v.muted = true; v.playsInline = true; v.loop = true; v.preload = "auto"; v.src = url;
+      v.onloadeddata = () => resolve({ type: "video", el: v, url });
+      v.onerror = fail;
+    } else {
+      const img = new Image();
+      img.onload = () => resolve({ type: "image", el: img, url });
+      img.onerror = fail;
+      img.src = url;
+    }
+  });
+}
+
+function sceneItem(i, headline) {
+  const c = document.createElement("canvas");
+  c.width = 720; c.height = 1280;
+  const g = c.getContext("2d");
+  const pal = [["#1e1b4b", "#090d16", "#f59e0b"], ["#27170a", "#09090b", "#fbbf24"], ["#0f172a", "#020617", "#38bdf8"]][i % 3];
+  const gr = g.createLinearGradient(0, 0, 720, 1280);
+  gr.addColorStop(0, pal[0]); gr.addColorStop(1, pal[1]);
+  g.fillStyle = gr; g.fillRect(0, 0, 720, 1280);
+  g.strokeStyle = pal[2]; g.globalAlpha = 0.35; g.lineWidth = 3; g.strokeRect(36, 36, 648, 1208);
+  g.globalAlpha = 1; g.fillStyle = pal[2]; g.textAlign = "center";
+  g.font = "900 52px -apple-system, sans-serif";
+  g.fillText((headline || "TRUCKIES").toUpperCase(), 360, 640);
+  return { type: "canvas", el: c, url: null };
+}
+
+function wrapText(c, text, x, y, maxW, lh) {
+  let line = "", cy = y;
+  text.split(/\s+/).forEach((w, i) => {
+    const t = line + w + " ";
+    if (c.measureText(t).width > maxW && i > 0) { c.fillText(line.trim(), x, cy); line = w + " "; cy += lh; }
+    else line = t;
+  });
+  c.fillText(line.trim(), x, cy);
+}
+
+function drawMedia(item, prog, motion, alpha) {
+  const el = item.el;
+  const sw = item.type === "video" ? el.videoWidth : (el.naturalWidth || el.width);
+  const sh = item.type === "video" ? el.videoHeight : (el.naturalHeight || el.height);
+  if (!sw || !sh) return;
+  const W = canvas.width, H = canvas.height;
+  const base = Math.max(W / sw, H / sh);
+  let zoom = 1, pan = 0;
+  if (motion === "zoomIn") zoom = 1 + prog * 0.15;
+  else if (motion === "zoomOut") zoom = 1.15 - prog * 0.15;
+  else { zoom = 1.12; pan = (prog - 0.5) * W * 0.08; }
+  const dw = sw * base * zoom, dh = sh * base * zoom;
+  ctx.globalAlpha = alpha; ctx.filter = window.__f || "none";
+  ctx.drawImage(el, (W - dw) / 2 + pan, (H - dh) / 2, dw, dh);
+  ctx.globalAlpha = 1; ctx.filter = "none";
+}
+
+function drawOverlay(w, h, t, total, fx, headline, captions) {
+  const vig = ctx.createRadialGradient(w * .5, h * .45, w * .15, w * .5, h * .5, w * .95);
+  vig.addColorStop(0, "rgba(0,0,0,0)"); vig.addColorStop(1, "rgba(0,0,0,0.72)");
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+
+  ctx.save();
+  if (fx === "goldSweep") {
+    const sx = ((t * 260 * w / 720) % (w + 600)) - 300;
+    const b = ctx.createLinearGradient(sx - 140, 0, sx + 140, h);
+    b.addColorStop(0, "rgba(245,158,11,0)"); b.addColorStop(.5, "rgba(245,158,11,0.22)"); b.addColorStop(1, "rgba(245,158,11,0)");
+    ctx.fillStyle = b; ctx.fillRect(0, 0, w, h);
+  } else if (fx === "pulseGrid") {
+    const p = .5 + .5 * Math.sin(t * 3.5);
+    ctx.strokeStyle = `rgba(251,191,36,${.15 + p * .25})`; ctx.lineWidth = 2;
+    for (let y = h * .58; y < h; y += 54 * h / 1280) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  } else {
+    const bh = Math.round(h * .085);
+    ctx.fillStyle = "rgba(0,0,0,0.88)"; ctx.fillRect(0, 0, w, bh); ctx.fillRect(0, h - bh, w, bh);
+  }
+  for (const p of particles) {
+    const px = (((p.x + t * p.dx) % 1) + 1) % 1 * w, py = (((p.y - t * p.sy) % 1) + 1) % 1 * h;
+    ctx.fillStyle = `rgba(251,191,36,${p.a})`;
+    ctx.beginPath(); ctx.arc(px, py, p.r * (w / 720), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  const out = Math.min(1, Math.max(0, (total - t) / 0.8)); // fade out at end
+  if (headline) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, t / 0.8) * out;
+    ctx.fillStyle = "#fbbf24"; ctx.shadowColor = "rgba(0,0,0,.85)"; ctx.shadowBlur = 12;
+    ctx.font = `900 ${Math.round(w * .052)}px -apple-system, sans-serif`; ctx.textAlign = "center";
+    ctx.fillText(headline.toUpperCase(), w / 2, Math.round(h * .13));
+    ctx.restore();
+  }
+  if (window.__logo) {
+    const L = window.__logo, u0 = Math.min(w, h * 9 / 16), lw = u0 * .2, lh = lw * ((L.naturalHeight || 1) / (L.naturalWidth || 1));
+    ctx.save(); ctx.globalAlpha = .9 * out;
+    ctx.drawImage(L, w - lw - u0 * .04, h - lh - u0 * .06 - (fx === "cinemaBars" ? h * .085 : 0), lw, lh);
+    ctx.restore();
+  }
+  if (window.__cap === "karaoke" && window.__words.length) {
+    const W2 = window.__words, cum = window.__cum, n = W2.length, start = 0.4, span = Math.max(1, total - 1.2 - start);
+    const target = Math.min(1, Math.max(0, (t - start) / span)) * cum[n - 1];
+    let wi = cum.findIndex(c => c >= target); if (wi < 0) wi = n - 1;
+    const g0 = Math.floor(wi / 4) * 4, grp = W2.slice(g0, g0 + 4);
+    const u = Math.min(w, h * 9 / 16), fs = Math.round(u * .075);
+    ctx.save(); ctx.globalAlpha = out; ctx.font = `900 ${fs}px -apple-system, sans-serif`; ctx.textAlign = "left";
+    ctx.lineJoin = "round"; ctx.lineWidth = fs * .22; ctx.strokeStyle = "#000";
+    const sp = ctx.measureText(" ").width, tw = grp.reduce((a, x) => a + ctx.measureText(x.toUpperCase()).width + sp, -sp);
+    let x = (w - tw) / 2; const y = Math.round(h * .72);
+    grp.forEach((wd, i) => { const s = wd.toUpperCase(); ctx.strokeText(s, x, y); ctx.fillStyle = g0 + i === wi ? "#fbbf24" : "#fff"; ctx.fillText(s, x, y); x += ctx.measureText(s).width + sp; });
+    ctx.restore();
+  }
+  if (captions && window.__cap === "static") {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, Math.max(0, (t - 0.6) / 0.8)) * out;
+    ctx.fillStyle = "#fff"; ctx.shadowColor = "rgba(0,0,0,.9)"; ctx.shadowBlur = 10;
+    ctx.font = `700 ${Math.round(w * .042)}px -apple-system, sans-serif`; ctx.textAlign = "center";
+    wrapText(ctx, captions, w / 2, Math.round(h * .81), w * .84, Math.round(w * .054));
+    ctx.restore();
+  }
+  if (out < 1) { ctx.fillStyle = `rgba(0,0,0,${1 - out})`; ctx.fillRect(0, 0, w, h); }
+}
+
+function audioDuration(url) {
+  return new Promise(res => {
+    const a = new Audio(); a.preload = "metadata"; a.src = url;
+    a.onloadedmetadata = () => res(a.duration);
+    a.onerror = () => res(NaN);
+    setTimeout(() => res(NaN), 4000);
+  });
+}
+
+// ---- Voice clone + text-to-speech (ElevenLabs) ----
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ""; } catch (_) { return ""; } },
+  set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (_) {} }
+};
+const vcKey = $("vcKey"), vcStatus = $("vcStatus"), vcScript = $("vcScript"), vcPreview = $("vcPreview");
+const API = "https://api.elevenlabs.io/v1";
+let voiceSample = null, voiceId = store.get("tk_voice");
+vcKey.value = store.get("tk_key");
+vcKey.addEventListener("change", () => store.set("tk_key", vcKey.value.trim()));
+vcScript.value = store.get("tk_script");
+vcScript.addEventListener("input", () => store.set("tk_script", vcScript.value));
+const vcMsg = m => { vcStatus.textContent = m; };
+const vcReady = () => vcMsg(voiceId ? "Your cloned voice is saved on this device. Type a script and tap Speak." : "No cloned voice yet.");
+vcReady();
+
+async function vcError(r) {
+  let m = "Request failed (" + r.status + ").";
+  try { const j = await r.json(); m = (j.detail && (j.detail.message || (typeof j.detail === "string" && j.detail))) || m; } catch (_) {}
+  return new Error(m);
+}
+function needKey() {
+  const k = vcKey.value.trim();
+  if (!k) throw new Error("Paste your ElevenLabs API key first.");
+  store.set("tk_key", k);
+  return k;
+}
+
+$("vcUseAudio").addEventListener("click", () => {
+  if (!audioBlob) return vcMsg("Record or upload your voice above first.");
+  voiceSample = audioBlob;
+  vcMsg("Sample set. Now tap Create My Voice.");
+});
+
+$("vcCreate").addEventListener("click", async () => {
+  const btn = $("vcCreate");
+  try {
+    const key = needKey();
+    if (!voiceSample) throw new Error("Tap \"Use current audio as voice sample\" first.");
+    btn.disabled = true; vcMsg("Creating your voice... this can take up to a minute.");
+    const ext = /webm/.test(voiceSample.type) ? "webm" : /mp4|m4a|aac/.test(voiceSample.type) ? "m4a" : /wav/.test(voiceSample.type) ? "wav" : "mp3";
+    const fd = new FormData();
+    fd.append("name", "My TRUCKIES Voice " + Date.now().toString().slice(-5));
+    fd.append("files", voiceSample, "sample." + ext);
+    fd.append("remove_background_noise", "true");
+    const r = await fetch(API + "/voices/add", { method: "POST", headers: { "xi-api-key": key }, body: fd });
+    if (!r.ok) throw await vcError(r);
+    voiceId = (await r.json()).voice_id;
+    store.set("tk_voice", voiceId);
+    vcMsg("Voice created! Type your script and tap Speak This In My Voice.");
+  } catch (e) { vcMsg("Error: " + e.message); }
+  btn.disabled = false;
+});
+
+$("vcSpeak").addEventListener("click", async () => {
+  const btn = $("vcSpeak");
+  try {
+    const key = needKey();
+    const text = vcScript.value.trim();
+    if (!voiceId) throw new Error("Create your voice first.");
+    if (!text) throw new Error("Type what your voice should say.");
+    if (text.length > 5000) throw new Error("Script is " + text.length + " characters. Keep it under 5,000.");
+    btn.disabled = true; vcMsg("Generating your voiceover...");
+    const r = await fetch(API + "/text-to-speech/" + voiceId + "?output_format=mp3_44100_128", {
+      method: "POST",
+      headers: { "xi-api-key": key, "Content-Type": "application/json", "Accept": "audio/mpeg" },
+      body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" })
+    });
+    if (!r.ok) throw await vcError(r);
+    const blob = await r.blob();
+    mp3Input.value = "";
+    setAudio(blob, "AI voiceover in your voice is loaded.");
+    vcPreview.src = audioUrl; vcPreview.style.display = "block";
+    $("totalDuration").value = "auto";
+    vcMsg("Done! Preview it, then tap Generate Epic Video (length set to match).");
+  } catch (e) { vcMsg("Error: " + e.message); }
+  btn.disabled = false;
+});
+
+$("vcDelete").addEventListener("click", async () => {
+  if (!voiceId) return vcMsg("No saved voice to delete.");
+  try {
+    const key = needKey();
+    const r = await fetch(API + "/voices/" + voiceId, { method: "DELETE", headers: { "xi-api-key": key } });
+    if (!r.ok && r.status !== 404) throw await vcError(r);
+    voiceId = ""; store.set("tk_voice", "");
+    vcMsg("Your cloned voice was deleted.");
+  } catch (e) { vcMsg("Error: " + e.message); }
+});
+
+stopBtn.addEventListener("click", () => { cancelFlag = true; });
+
+generateBtn.addEventListener("click", async () => {
+  if (!window.MediaRecorder || !canvas.captureStream) {
+    statusEl.textContent = "This browser can't record video. Try Chrome, Edge or Safari 14.1+.";
+    return;
+  }
+  cancelFlag = false;
+  const [qw, qh] = $("quality").value.split("x").map(Number), sh0 = Math.min(qw, qh), ar = $("aspect").value;
+  const [cw, ch] = ar === "1:1" ? [sh0, sh0] : ar === "16:9" ? [Math.round(sh0 * 16 / 18) * 2, sh0] : ar === "4:5" ? [sh0, Math.round(sh0 * 5 / 8) * 2] : [qw, qh];
+  canvas.width = cw; canvas.height = ch;
+  const fx = $("fxStyle").value, motion = $("motion").value, trans = $("trans").value;
+  window.__f = $("filter").value; window.__cap = $("capStyle").value;
+  window.__words = vcScript.value.trim().split(/\s+/).filter(Boolean);
+  let acc = 0; window.__cum = window.__words.map(x => acc += x.length + 2);
+  const headline = $("headline").value.trim(), captions = $("captions").value.trim();
+
+  generateBtn.disabled = true; stopBtn.style.display = "block";
+  resultVideo.style.display = downloadLink.style.display = shareBtn.style.display = "none";
+  canvas.style.display = "block"; bar.style.display = "block"; barFill.style.width = "0";
+  statusEl.textContent = "Loading media & audio...";
+
+  let items = [], audioEl = null, audioCtx = null, stream = null, musicEl = null;
+  try {
+    if (lastOutUrl) { URL.revokeObjectURL(lastOutUrl); lastOutUrl = null; }
+    const files = Array.from(mediaInput.files || []);
+    items = files.length ? await Promise.all(files.map(loadMedia)) : [0, 1, 2].map(i => sceneItem(i, headline));
+    const lf = $("logoFile").files[0];
+    window.__logo = lf ? (await loadMedia(lf)).el : null;
+
+    let totalSec = $("totalDuration").value === "auto" ? NaN : Number($("totalDuration").value);
+    if (isNaN(totalSec)) {
+      const d = audioUrl ? await audioDuration(audioUrl) : NaN;
+      totalSec = isFinite(d) ? d : 30;
+    }
+    totalSec = Math.min(300, Math.max(5, Math.ceil(totalSec)));
+
+    stream = canvas.captureStream(30);
+    let gain = null, mgain = null, dest = null;
+    const musicFile = $("musicFile").files[0], mgVal = +$("musicVol").value * (audioUrl ? 0.35 : 1);
+    if (audioUrl || musicFile) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC(); await audioCtx.resume();
+      dest = audioCtx.createMediaStreamDestination();
+      dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+      if (musicFile) {
+        musicEl = new Audio(URL.createObjectURL(musicFile)); musicEl.loop = true;
+        mgain = audioCtx.createGain(); mgain.gain.value = mgVal;
+        audioCtx.createMediaElementSource(musicEl).connect(mgain); mgain.connect(dest);
+      }
+    }
+    if (audioUrl) {
+      audioEl = new Audio(audioUrl);
+      audioEl.loop = false;
+      const src = audioCtx.createMediaElementSource(audioEl);
+      gain = audioCtx.createGain(); gain.gain.value = +$("voiceVol").value;
+      src.connect(gain); gain.connect(dest);
+    }
+
+    const mimes = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+    const mimeType = mimes.find(m => MediaRecorder.isTypeSupported(m)) || "";
+    const bps = cw >= 1080 ? 6e6 : totalSec >= 180 ? 2e6 : 3.5e6;
+    const rec = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: bps, audioBitsPerSecond: 128000 });
+    const chunks = [];
+    rec.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
+    const done = new Promise(r => { rec.onstop = () => r(new Blob(chunks, { type: rec.mimeType || mimeType || "video/mp4" })); });
+
+    try { wakeLock = await navigator.wakeLock?.request("screen"); } catch (_) {}
+
+    const sceneMs = totalSec * 1000 / items.length;
+    let curIdx = -1;
+    function activate(idx) {
+      items.forEach((it, i) => { if (it.type === "video" && i !== idx && i !== curIdx) it.el.pause(); });
+      const it = items[idx];
+      if (it.type === "video") { it.el.currentTime = 0; it.el.play().catch(() => {}); }
+      curIdx = idx;
+    }
+
+    rec.start(1000);
+    if (audioEl) await audioEl.play().catch(() => {});
+    if (musicEl) musicEl.play().catch(() => {});
+    if (audioCtx) {
+      const fadeAt = audioCtx.currentTime + Math.max(0, totalSec - 1.2), endAt = audioCtx.currentTime + totalSec;
+      [[gain, +$("voiceVol").value], [mgain, mgVal]].forEach(([g, v]) => { if (g) { g.gain.setValueAtTime(v, fadeAt); g.gain.linearRampToValueAtTime(0, endAt); } });
+    }
+    const t0 = performance.now(), totalMs = totalSec * 1000;
+
+    await new Promise(resolve => {
+      function tick(now) {
+        const el = now - t0;
+        if (cancelFlag || el >= totalMs) return resolve();
+        const left = Math.ceil((totalMs - el) / 1000);
+        statusEl.textContent = `Rendering... ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left (keep this tab open)`;
+        barFill.style.width = (el / totalMs * 100) + "%";
+
+        const idx = Math.min(Math.floor(el / sceneMs), items.length - 1);
+        if (idx !== curIdx) activate(idx);
+        const local = el - idx * sceneMs, prog = Math.min(1, local / sceneMs);
+
+        ctx.fillStyle = "#000"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const fadeMs = Math.min(FADE * 1000, sceneMs / 2);
+        if (idx > 0 && local < fadeMs) {
+          const k = local / fadeMs, W = canvas.width;
+          if (trans === "slide") {
+            ctx.save(); ctx.translate(-k * W, 0); drawMedia(items[idx - 1], 1, motion, 1); ctx.restore();
+            ctx.save(); ctx.translate((1 - k) * W, 0); drawMedia(items[idx], prog, motion, 1); ctx.restore();
+          } else if (trans === "flash") {
+            drawMedia(items[idx], prog, motion, 1);
+            ctx.fillStyle = `rgba(255,255,255,${1 - k})`; ctx.fillRect(0, 0, W, canvas.height);
+          } else {
+            drawMedia(items[idx - 1], 1, motion, 1);
+            drawMedia(items[idx], prog, motion, k);
+          }
+        } else {
+          drawMedia(items[idx], prog, motion, 1);
+        }
+        drawOverlay(canvas.width, canvas.height, el / 1000, totalSec, fx, headline, captions);
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+
+    if (rec.state !== "inactive") rec.stop();
+    const blob = await done;
+    lastBlob = blob;
+
+    const isWebm = blob.type.includes("webm");
+    lastOutUrl = URL.createObjectURL(blob);
+    canvas.style.display = "none"; bar.style.display = "none";
+    resultVideo.src = lastOutUrl; resultVideo.style.display = "block";
+    downloadLink.href = lastOutUrl;
+    downloadLink.download = "truckies-epic-video." + (isWebm ? "webm" : "mp4");
+    downloadLink.style.display = "block";
+    if (navigator.canShare && navigator.canShare({ files: [new File([blob], downloadLink.download, { type: blob.type })] })) shareBtn.style.display = "block";
+    statusEl.textContent = "Video ready!" + (isWebm ? " (WebM format: plays in most apps and browsers.)" : "");
+  } catch (err) {
+    statusEl.textContent = "Error: " + (err.message || "Could not render video.");
+  } finally {
+    if (audioEl) audioEl.pause();
+    if (musicEl) musicEl.pause();
+    if (audioCtx) audioCtx.close().catch(() => {});
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    items.forEach(it => { if (it.type === "video") it.el.pause(); if (it.url) URL.revokeObjectURL(it.url); });
+    if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    generateBtn.disabled = false; stopBtn.style.display = "none";
+  }
+});
+
+shareBtn.addEventListener("click", async () => {
+  if (!lastBlob) return;
+  try { await navigator.share({ files: [new File([lastBlob], downloadLink.download, { type: lastBlob.type })], title: "TRUCKIES video" }); } catch (_) {}
+});
+</script>
+</body>
+</html>
