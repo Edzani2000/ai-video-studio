@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TRUCKIES Zero-API Video Studio</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body {
+      margin: 0;
+      background: #0b0d12;
+      color: #f3f4f6;
+      padding: 18px 14px 40px;
+    }
+    .card {
+      max-width: 540px;
+      margin: 0 auto;
+      background: #151922;
+      border: 1px solid #262c3a;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    }
+    h1 { margin: 0 0 4px; font-size: 1.35rem; color: #f59e0b; }
+    p.sub { margin: 0 0 18px; color: #9ca3af; font-size: 0.88rem; }
+    label { display: block; margin-bottom: 6px; font-size: 0.85rem; font-weight: 600; color: #e5e7eb; }
+    input, textarea, select {
+      width: 100%;
+      background: #0b0d12;
+      border: 1px solid #2e3545;
+      color: #fff;
+      border-radius: 10px;
+      padding: 11px;
+      margin-bottom: 14px;
+      font-size: 0.95rem;
+    }
+    textarea { min-height: 75px; resize: vertical; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    button {
+      width: 100%;
+      background: #f59e0b;
+      color: #111;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #status { margin-top: 12px; color: #fbbf24; font-size: 0.9rem; text-align: center; font-weight: 500; }
+    .preview-wrap { margin-top: 16px; text-align: center; }
+    canvas {
+      width: 100%;
+      max-width: 320px;
+      border-radius: 12px;
+      border: 1px solid #2e3545;
+      background: #000;
+      display: none;
+      margin: 0 auto;
+    }
+    video {
+      width: 100%;
+      max-width: 320px;
+      border-radius: 12px;
+      border: 1px solid #f59e0b;
+      display: none;
+      margin: 12px auto 0;
+    }
+    .dl-btn {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 18px;
+      background: #10b981;
+      color: #06281e;
+      font-weight: 700;
+      text-decoration: none;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>AI Promo Video Studio</h1>
+    <p class="sub">100% Free • No API Keys • Runs directly on your iPhone</p>
+
+    <label for="photos">1. Select Photos (1 to 5 images)</label>
+    <input type="file" id="photos" accept="image/*" multiple />
+
+    <label for="headline">2. Headline / Overlay Text</label>
+    <input type="text" id="headline" placeholder="e.g., TRUCKIES VORTEX • DRIVE THE DIFFERENCE" value="TRUCKIES VORTEX" />
+
+    <label for="script">3. Voiceover / Subtitle Script (Optional)</label>
+    <textarea id="script" placeholder="Type what you want spoken and displayed as captions...">Step into luxury. Engineered for all-day comfort and street-ready style.</textarea>
+
+    <div class="row">
+      <div>
+        <label for="motion">Camera Motion</label>
+        <select id="motion">
+          <option value="zoomIn">Slow Cinematic Zoom In</option>
+          <option value="zoomOut">Dramatic Zoom Out</option>
+          <option value="panRight">Smooth Pan & Ken Burns</option>
+        </select>
+      </div>
+      <div>
+        <label for="duration">Seconds per Photo</label>
+        <select id="duration">
+          <option value="3">3 Seconds</option>
+          <option value="4" selected>4 Seconds</option>
+          <option value="5">5 Seconds</option>
+        </select>
+      </div>
+    </div>
+
+    <button id="renderBtn" type="button">Generate Video</button>
+    <div id="status"></div>
+
+    <div class="preview-wrap">
+      <canvas id="stage" width="720" height="1280"></canvas>
+      <video id="resultVideo" controls playsinline></video>
+      <a id="downloadLink" class="dl-btn" download="truckies-promo.mp4">Save Video to iPhone</a>
+    </div>
+  </div>
+
+  <script>
+    const renderBtn = document.getElementById("renderBtn");
+    const statusEl = document.getElementById("status");
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const resultVideo = document.getElementById("resultVideo");
+    const downloadLink = document.getElementById("downloadLink");
+
+    function loadImage(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
+    // Create a clean fallback studio graphic if user generates without uploading photos
+    function createFallbackSlide(text) {
+      const off = document.createElement("canvas");
+      off.width = 720; off.height = 1280;
+      const octx = off.getContext("2d");
+      const grad = octx.createLinearGradient(0, 0, 720, 1280);
+      grad.addColorStop(0, "#111827");
+      grad.addColorStop(1, "#000000");
+      octx.fillStyle = grad;
+      octx.fillRect(0, 0, 720, 1280);
+
+      octx.strokeStyle = "#f59e0b";
+      octx.lineWidth = 4;
+      octx.strokeRect(40, 40, 640, 1200);
+
+      octx.fillStyle = "#f59e0b";
+      octx.font = "bold 54px -apple-system, sans-serif";
+      octx.textAlign = "center";
+      octx.fillText(text || "AI STUDIO", 360, 620);
+      return off;
+    }
+
+    function wrapText(context, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(" ");
+      let line = "";
+      let currentY = y;
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + " ";
+        const metrics = context.measureText(testLine);
+        if (metrics.width > maxWidth && n > 0) {
+          context.fillText(line.trim(), x, currentY);
+          line = words[n] + " ";
+          currentY += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      context.fillText(line.trim(), x, currentY);
+    }
+
+    renderBtn.addEventListener("click", async () => {
+      const files = Array.from(document.getElementById("photos").files);
+      const headline = document.getElementById("headline").value.trim();
+      const scriptText = document.getElementById("script").value.trim();
+      const motion = document.getElementById("motion").value;
+      const secPerSlide = parseInt(document.getElementById("duration").value, 10);
+
+      renderBtn.disabled = true;
+      resultVideo.style.display = "none";
+      downloadLink.style.display = "none";
+      canvas.style.display = "block";
+      statusEl.textContent = "Preparing scenes...";
+
+      let slides = [];
+      if (files.length > 0) {
+        slides = await Promise.all(files.map(loadImage));
+      } else {
+        slides = [createFallbackSlide(headline)];
+      }
+
+      // Speak voiceover using built-in iPhone speech engine if script is provided
+      if (scriptText && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(scriptText);
+        utter.rate = 0.95;
+        window.speechSynthesis.speak(utter);
+      }
+
+      const fps = 30;
+      const totalDurationMs = slides.length * secPerSlide * 1000;
+      const stream = canvas.captureStream(fps);
+
+      // Pick best Safari / Chrome supported video format
+      const mimeTypes = [
+        "video/mp4;codecs=avc1",
+        "video/mp4",
+        "video/webm;codecs=vp9",
+        "video/webm"
+      ];
+      const supportedMime = mimeTypes.find(type => MediaRecorder.isTypeSupported(type)) || "";
+      const recorder = supportedMime ? new MediaRecorder(stream, { mimeType: supportedMime }) : new MediaRecorder(stream);
+
+      const chunks = [];
+      recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: supportedMime || "video/mp4" });
+        const videoUrl = URL.createObjectURL(blob);
+        canvas.style.display = "none";
+        resultVideo.src = videoUrl;
+        resultVideo.style.display = "block";
+        downloadLink.href = videoUrl;
+        downloadLink.style.display = "inline-block";
+        statusEl.textContent = "Done! Tap Save Video to download.";
+        renderBtn.disabled = false;
+      };
+
+      recorder.start();
+      const startTime = performance.now();
+
+      function renderFrame(now) {
+        const elapsed = now - startTime;
+        if (elapsed >= totalDurationMs) {
+          recorder.stop();
+          return;
+        }
+
+        const remaining = Math.ceil((totalDurationMs - elapsed) / 1000);
+        statusEl.textContent = `Rendering video on iPhone... (${remaining}s left)`;
+
+        const slideDurationMs = secPerSlide * 1000;
+        const slideIndex = Math.min(Math.floor(elapsed / slideDurationMs), slides.length - 1);
+        const slideProgress = (elapsed % slideDurationMs) / slideDurationMs;
+        const img = slides[slideIndex];
+
+        // Clear background
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Calculate cover scaling + smooth motion
+        const scaleBase = Math.max(canvas.width / img.width, canvas.height / img.height);
+        let zoom = 1.0;
+        let offsetX = 0;
+
+        if (motion === "zoomIn") {
+          zoom = 1.0 + slideProgress * 0.14;
+        } else if (motion === "zoomOut") {
+          zoom = 1.14 - slideProgress * 0.14;
+        } else if (motion === "panRight") {
+          zoom = 1.12;
+          offsetX = (slideProgress - 0.5) * 60;
+        }
+
+        const drawW = img.width * scaleBase * zoom;
+        const drawH = img.height * scaleBase * zoom;
+        const drawX = (canvas.width - drawW) / 2 + offsetX;
+        const drawY = (canvas.height - drawH) / 2;
+
+        ctx.drawImage(img, drawX, drawY, drawW, drawH);
+
+        // Dark cinematic gradient vignette at top & bottom
+        const topGrad = ctx.createLinearGradient(0, 0, 0, 260);
+        topGrad.addColorStop(0, "rgba(0,0,0,0.75)");
+        topGrad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(0, 0, canvas.width, 260);
+
+        const botGrad = ctx.createLinearGradient(0, 880, 0, 1280);
+        botGrad.addColorStop(0, "rgba(0,0,0,0)");
+        botGrad.addColorStop(1, "rgba(0,0,0,0.85)");
+        ctx.fillStyle = botGrad;
+        ctx.fillRect(0, 880, canvas.width, 400);
+
+        // Headline badge
+        if (headline) {
+          ctx.fillStyle = "#f59e0b";
+          ctx.font = "bold 36px -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(headline.toUpperCase(), canvas.width / 2, 110);
+        }
+
+        // Animated captions at bottom
+        if (scriptText) {
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "600 34px -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          wrapText(ctx, scriptText, canvas.width / 2, 1040, 620, 44);
+        }
+
+        requestAnimationFrame(renderFrame);
+      }
+
+      requestAnimationFrame(renderFrame);
+    });
+  </script>
+</body>
+</html>
